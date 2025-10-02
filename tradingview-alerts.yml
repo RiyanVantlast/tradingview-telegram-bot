@@ -1,4 +1,4 @@
-name: TradingView to Telegram Alerts
+name: CryptoGold AI Trading Alerts
 
 on:
   repository_dispatch:
@@ -8,50 +8,63 @@ jobs:
   process-alert:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v3
-        
       - name: Send Telegram Notification
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           # Parse the incoming data
-          ACTION="${{ github.event.client_payload.action }}"
-          SYMBOL="${{ github.event.client_payload.symbol }}"
+          EVENT_TYPE="${{ github.event.client_payload.event_type }}"
+          ALERT_MESSAGE="${{ github.event.client_payload.alert_message }}"
+          TICKER="${{ github.event.client_payload.ticker }}"
           PRICE="${{ github.event.client_payload.price }}"
           RSI="${{ github.event.client_payload.rsi }}"
           VOLUME="${{ github.event.client_payload.volume }}"
-          STRATEGY="${{ github.event.client_payload.strategy }}"
           TIMESTAMP="${{ github.event.client_payload.timestamp }}"
           
-          # Create message based on action
-          if [ "$ACTION" = "BUY" ]; then
-            MESSAGE="🚀 <b>STRONG BUY SIGNAL</b> 🚀
-            ═══════════════════
-            📈 <b>Pair:</b> $SYMBOL
-            💰 <b>Price:</b> $PRICE
-            📊 <b>RSI:</b> $RSI
-            🔔 <b>Volume:</b> ${VOLUME}x
-            🎯 <b>Strategy:</b> $STRATEGY
-            🕒 <b>Time:</b> $TIMESTAMP
-            ═══════════════════
-            ⚠️ <i>Always use proper risk management!</i>"
+          # Determine signal type and strength
+          if [[ "$ALERT_MESSAGE" == "STRONG_BUY" ]]; then
+            ACTION="🚀 STRONG BUY"
+            EMOJI="💎"
+            COLOR="🟢"
+          elif [[ "$ALERT_MESSAGE" == "BUY" ]]; then
+            ACTION="📈 BUY" 
+            EMOJI="🔥"
+            COLOR="🟢"
+          elif [[ "$ALERT_MESSAGE" == "STRONG_SELL" ]]; then
+            ACTION="🔻 STRONG SELL"
+            EMOJI="💎"
+            COLOR="🔴"
+          elif [[ "$ALERT_MESSAGE" == "SELL" ]]; then
+            ACTION="📉 SELL"
+            EMOJI="🎯"
+            COLOR="🔴"
+          elif [[ "$ALERT_MESSAGE" == "ANOMALY" ]]; then
+            ACTION="⚠️ MARKET ANOMALY"
+            EMOJI="🚨"
+            COLOR="🟠"
           else
-            MESSAGE="🔻 <b>STRONG SELL SIGNAL</b> 🔻
-            ═══════════════════
-            📈 <b>Pair:</b> $SYMBOL
-            💰 <b>Price:</b> $PRICE
-            📊 <b>RSI:</b> $RSI
-            🔔 <b>Volume:</b> ${VOLUME}x
-            🎯 <b>Strategy:</b> $STRATEGY
-            🕒 <b>Time:</b> $TIMESTAMP
-            ═══════════════════
-            ⚠️ <i>Always use proper risk management!</i>"
+            ACTION="ALERT"
+            EMOJI="⚡"
+            COLOR="🔵"
           fi
+          
+          # Create formatted Telegram message
+          MESSAGE="$COLOR <b>$ACTION SIGNAL</b> $EMOJI
+          ━━━━━━━━━━━━━━━━━
+          📈 <b>Pair:</b> $TICKER
+          💰 <b>Price:</b> $PRICE
+          📊 <b>RSI:</b> $RSI
+          🔔 <b>Volume:</b> ${VOLUME}x
+          🕒 <b>Time:</b> $TIMESTAMP
+          ━━━━━━━━━━━━━━━━━
+          🤖 <i>CryptoGold AI Pro</i>"
           
           # Send to Telegram
           curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
             -d chat_id="${TELEGRAM_CHAT_ID}" \
             -d text="$MESSAGE" \
-            -d parse_mode="HTML"
+            -d parse_mode="HTML" \
+            -d disable_web_page_preview="true"
+          
+          echo "✅ Alert sent to Telegram!"
